@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Adom Store - Final Edition</title>
+    
+    <script type="text/javascript" src="https://cdn.jsdelivr.net/npm/@emailjs/browser@3/dist/email.min.js"></script>
+    
+    <style>
+        :root { --main: #00ff00; --bg: #121212; --card: #1e1e1e; --gold: #ffd700; }
+        body { font-family: Arial, sans-serif; background: var(--bg); color: white; margin: 0; text-align: center; }
+        .hidden { display: none !important; }
+        
+        /* شاشة البداية */
+        .start-container { padding: 40px 10px; }
+        .choice-card { background: var(--card); border-radius: 20px; padding: 25px; margin: 15px auto; max-width: 350px; border: 2px solid var(--main); position: relative; cursor: pointer; transition: 0.3s; }
+        .admin-box { border-color: var(--gold); box-shadow: 0 0 20px rgba(255, 215, 0, 0.3); }
+        .vip-badge { position: absolute; top: -12px; left: 50%; transform: translateX(-50%); background: var(--gold); color: black; padding: 2px 15px; border-radius: 8px; font-weight: bold; font-size: 12px; }
+
+        /* القائمة العلوية */
+        .navbar { background: var(--card); padding: 12px; display: flex; justify-content: space-around; border-bottom: 2px solid var(--main); position: sticky; top: 0; z-index: 1000; }
+        .nav-link { cursor: pointer; font-weight: bold; padding: 5px 10px; border-radius: 8px; }
+        .nav-link:hover { background: #333; }
+
+        .content-card { background: var(--card); padding: 25px; border-radius: 20px; border: 1px solid var(--main); margin: 20px auto; max-width: 90%; }
+        input { width: 85%; padding: 12px; margin: 10px 0; border-radius: 10px; background: #222; color: white; border: 1px solid #444; text-align: center; }
+        button { background: var(--main); color: black; border: none; padding: 12px; border-radius: 10px; font-weight: bold; width: 100%; cursor: pointer; margin-top: 10px; }
+        .btn-gold { background: var(--gold); }
+    </style>
+</head>
+<body>
+
+    <div id="start-screen" class="start-container">
+        <h1>ADOM STORE</h1>
+        <div class="choice-card admin-box" onclick="showLogin('admin')">
+            <div class="vip-badge">VIP ACCOUNT</div>
+            <span style="font-size: 40px;">👑</span>
+            <h3 style="color: var(--gold);">قائمة المدير</h3>
+            <div id="admin-input-area" class="hidden">
+                <input type="text" id="admin-pass" placeholder="اسم المدير السري" onclick="event.stopPropagation()">
+                <button class="btn-gold" onclick="login('admin'); event.stopPropagation()">دخول VIP</button>
+            </div>
+        </div>
+
+        <div class="choice-card" onclick="showLogin('user')">
+            <span style="font-size: 40px;">👤</span>
+            <h3 style="color: var(--main);">قائمة المستخدمين</h3>
+            <div id="user-input-area" class="hidden">
+                <input type="email" id="user-email" placeholder="البريد الإلكتروني" onclick="event.stopPropagation()">
+                <button onclick="login('user'); event.stopPropagation()">دخول الأبطال</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="main-site" class="hidden">
+        <div class="navbar" id="top-nav">
+            <div class="nav-link" onclick="goTo('home')">🏠 الرئيسية</div>
+            <div class="nav-link" id="task-nav" onclick="goTo('tasks')">🎯 المهام</div>
+            <div class="nav-link" onclick="goTo('withdraw')">💰 السحب</div>
+        </div>
+
+        <div id="page-home" class="content-card page-div">
+            <h2 id="welcome-txt">مرحباً</h2>
+            <div style="color: gold;">رصيدك الحالي:</div>
+            <div id="balance" style="font-size: 50px; color: var(--main); margin: 10px 0;">0</div>
+            <button style="background: #444; color: white; width: 50%;" onclick="location.reload()">خروج</button>
+        </div>
+
+        <div id="page-tasks" class="content-card page-div hidden">
+            <h3>المهام المتاحة</h3>
+            <div style="background: #222; padding: 20px; border-radius: 10px; margin-bottom: 10px;">
+                <p>شاهد هذا الإعلان للحصول على 5 نقاط</p>
+                <button onclick="addPoints(5)">📺 مشاهدة الآن</button>
+            </div>
+        </div>
+
+        <div id="page-withdraw" class="content-card page-div hidden">
+            <h3>سحب روبوكس</h3>
+            <p>10 نقاط = 7 روبوكس</p>
+            <input type="text" id="roblox-username" placeholder="اسم حسابك في روبلوكس">
+            <input type="number" id="robux-count" placeholder="كم روبوكس تريد؟" oninput="calcPoints()">
+            <div style="margin: 10px 0;">النقاط المطلوبة: <span id="needed-pts" style="color: gold; font-weight: bold;">0</span></div>
+            <button id="final-withdraw" onclick="sendEmailRequest()">تأكيد السحب</button>
+        </div>
+    </div>
+
+    <script>
+        // تفعيل الخدمة بمفتاحك الصحيح
+        (function(){
+            emailjs.init("4ss8_jeO0BU9FdFKb"); 
+        })();
+
+        let balance = 0;
+        let isVIP = false;
+
+        function showLogin(type) {
+            document.getElementById('admin-input-area').classList.add('hidden');
+            document.getElementById('user-input-area').classList.add('hidden');
+            document.getElementById(type + '-input-area').classList.remove('hidden');
+        }
+
+        function login(type) {
+            if(type === 'admin') {
+                const p = document.getElementById('admin-pass').value;
+                if(p === "Adom2026") {
+                    isVIP = true; balance = "∞";
+                    document.getElementById('welcome-txt').innerText = "أهلاً يا مدير Adom (VIP)";
+                    document.getElementById('task-nav').classList.add('hidden');
+                    document.getElementById('top-nav').style.borderColor = "gold";
+                } else { alert("خطأ في كلمة السر!"); return; }
+            } else {
+                isVIP = false; balance = 0;
+                document.getElementById('welcome-txt').innerText = "أهلاً يا بطل";
+            }
+            document.getElementById('start-screen').classList.add('hidden');
+            document.getElementById('main-site').classList.remove('hidden');
+            document.getElementById('balance').innerText = balance;
+        }
+
+        function goTo(pageId) {
+            document.querySelectorAll('.page-div').forEach(p => p.classList.add('hidden'));
+            document.getElementById('page-' + pageId).classList.remove('hidden');
+        }
+
+        function calcPoints() {
+            const r = document.getElementById('robux-count').value;
+            document.getElementById('needed-pts').innerText = r > 0 ? Math.ceil((r * 10) / 7) : 0;
+        }
+
+        function addPoints(n) {
+            if(!isVIP) balance += n;
+            document.getElementById('balance').innerText = balance;
+            goTo('home');
+        }
+
+        function sendEmailRequest() {
+            const robloxName = document.getElementById('roblox-username').value;
+            const amount = document.getElementById('robux-count').value;
+
+            if(!robloxName || !amount) {
+                alert("اكمل بياناتك الأول!");
+                return;
+            }
+
+            // إرسال البيانات المحدثة لـ EmailJS
+            emailjs.send("service_nvfmgsg", "template_eu3wyko", {
+                from_name: robloxName, // اسم المستخدم اللي طلب السحب
+                message: amount + " روبوكس", // الكمية المطلوبة (4 أو 50 أو غيره)
+                main_account: "Adom3354" // حسابك الرئيسي اللي هيتم عليه الاستلام
+            }).then(function() {
+                alert("تم إرسال طلب السحب بنجاح! الروبوكس ستتحول لحساب Adom3354.");
+                goTo('home');
+            }, function(error) {
+                alert("حصلت مشكلة: " + JSON.stringify(error));
+            });
+        }
+    </script>
+</body>
+</html>
